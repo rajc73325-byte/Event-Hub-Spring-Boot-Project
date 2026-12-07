@@ -1,3 +1,4 @@
+
 package com.flowtech.eventhub_spring_boot_backend.security;
 
 import java.security.KeyPair;
@@ -8,6 +9,7 @@ import java.security.interfaces.RSAPublicKey;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -25,96 +27,143 @@ import org.springframework.security.web.SecurityFilterChain;
 @Configuration
 public class EventHubSecurityConfig {
 
-	@Bean
-	public SecurityFilterChain securityFilterChain(HttpSecurity http,
-			JwtAuthenticationConverter authenticationConverter) throws Exception {
+    // Security Configuration
+    @Bean
+    public SecurityFilterChain securityFilterChain(
+            HttpSecurity http,
+            JwtAuthenticationConverter authenticationConverter) throws Exception {
 
-		http.csrf(csrf -> csrf.disable())
+        http
+            .csrf(csrf -> csrf.disable())
 
-				.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+            .sessionManagement(session ->
+                session.sessionCreationPolicy(SessionCreationPolicy.STATELESS)
+            )
 
-				.authorizeHttpRequests(auth -> auth
+            .authorizeHttpRequests(auth -> auth
 
-						.requestMatchers("/auth/**").permitAll()
-						.requestMatchers("/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**", "/v3/api-docs.yaml")
-						.permitAll()
+                // Public authentication APIs
+                .requestMatchers("/auth/**").permitAll()
 
-						.requestMatchers("/admin/**").hasRole("ADMIN")
+                // Public frontend resources
+                .requestMatchers(
+                    "/",
+                    "/index.html",
+                    "/favicon.ico",
+                    "/css/**",
+                    "/js/**",
+                    "/images/**"
+                ).permitAll()
 
-						.requestMatchers("/organiser/**").hasRole("ORGANISER")
+                // Public Swagger APIs
+                .requestMatchers(
+                    "/swagger-ui/**",
+                    "/swagger-ui.html",
+                    "/v3/api-docs/**",
+                    "/v3/api-docs.yaml"
+                ).permitAll()
 
-						.requestMatchers("/customer/**").hasRole("CUSTOMER")
+                // Public event listing (optional)
+                .requestMatchers(
+                    HttpMethod.GET,
+                    "/customer/getAllApprovedEvents"
+                ).permitAll()
 
-						.anyRequest().authenticated())
+                // Admin APIs
+                .requestMatchers("/admin/**").hasRole("ADMIN")
 
-				.oauth2ResourceServer(resourceServer -> resourceServer
-						.jwt(jwt -> jwt.jwtAuthenticationConverter(authenticationConverter)));
+                // Organiser APIs
+                .requestMatchers("/organiser/**").hasRole("ORGANISER")
 
-		return http.build();
-	}
+                // Customer APIs
+                .requestMatchers("/customer/**").hasRole("CUSTOMER")
 
-	@Bean
-	public AuthenticationManager authenticationManager(AuthenticationConfiguration configuration) {
+                // All other requests require authentication
+                .anyRequest().authenticated()
+            )
 
-		return configuration.getAuthenticationManager();
-	}
+            // JWT Authentication
+            .oauth2ResourceServer(resourceServer ->
+                resourceServer.jwt(jwt ->
+                    jwt.jwtAuthenticationConverter(authenticationConverter)
+                )
+            );
 
-	/*
-	 * //this is for session
-	 * 
-	 * @Bean public SecurityContextRepository contextRepository() {
-	 * 
-	 * return new 2ZHLuQGea6PBA1wUo7EQDGSvkP7KkQy3FCFrK5f1wtYb(); }
-	 */
+        return http.build();
+    }
 
-	@Bean
-	public PasswordEncoder encoder() {
-		return new BCryptPasswordEncoder();
-	}
+    // Authentication Manager
+    @Bean
+    public AuthenticationManager authenticationManager(
+            AuthenticationConfiguration configuration) throws Exception {
 
-	@Bean
-	public KeyPair keyPair() throws NoSuchAlgorithmException {
+        return configuration.getAuthenticationManager();
+    }
 
-		KeyPairGenerator generator = KeyPairGenerator.getInstance("RSA");
+    // Password Encoder
+    @Bean
+    public PasswordEncoder encoder() {
+        System.out.println("PasswordEncoder Bean Created!");
+        return new BCryptPasswordEncoder();
+    }
 
-		generator.initialize(2048);
+    // Generate RSA Key Pair
+    @Bean
+    public KeyPair keyPair() throws NoSuchAlgorithmException {
 
-		return generator.generateKeyPair();
-	}
+        KeyPairGenerator generator = KeyPairGenerator.getInstance("RSA");
 
-	@Bean
-	public JwtEncoder jwtEncoder(KeyPair keyPair) {
+        generator.initialize(2048);
 
-		RSAPublicKey publicKey = (RSAPublicKey) keyPair.getPublic();
+        return generator.generateKeyPair();
+    }
 
-		RSAPrivateKey privateKey = (RSAPrivateKey) keyPair.getPrivate();
+    // JWT Encoder
+    @Bean
+    public JwtEncoder jwtEncoder(KeyPair keyPair) {
 
-		return NimbusJwtEncoder.withKeyPair(publicKey, privateKey).build();
-	}
+        RSAPublicKey publicKey =
+                (RSAPublicKey) keyPair.getPublic();
 
-	@Bean
-	public JwtDecoder jwtDecoder(KeyPair keyPair) {
+        RSAPrivateKey privateKey =
+                (RSAPrivateKey) keyPair.getPrivate();
 
-		RSAPublicKey publicKey = (RSAPublicKey) keyPair.getPublic();
+        return NimbusJwtEncoder
+                .withKeyPair(publicKey, privateKey)
+                .build();
+    }
 
-		return NimbusJwtDecoder.withPublicKey(publicKey).build();
-	}
+    // JWT Decoder
+    @Bean
+    public JwtDecoder jwtDecoder(KeyPair keyPair) {
 
-	@Bean
-	public JwtAuthenticationConverter jwtAuthenticationConverter() {
+        RSAPublicKey publicKey =
+                (RSAPublicKey) keyPair.getPublic();
 
-		JwtGrantedAuthoritiesConverter grantedAuthoritiesConverter = new JwtGrantedAuthoritiesConverter();
+        return NimbusJwtDecoder
+                .withPublicKey(publicKey)
+                .build();
+    }
 
-		grantedAuthoritiesConverter.setAuthoritiesClaimName("roles");
+    // JWT Authorities Converter
+    @Bean
+    public JwtAuthenticationConverter jwtAuthenticationConverter() {
 
-		// IMPORTANT
-		grantedAuthoritiesConverter.setAuthorityPrefix("");
+        JwtGrantedAuthoritiesConverter grantedAuthoritiesConverter =
+                new JwtGrantedAuthoritiesConverter();
 
-		JwtAuthenticationConverter jwtAuthenticationConverter = new JwtAuthenticationConverter();
+        grantedAuthoritiesConverter.setAuthoritiesClaimName("roles");
 
-		jwtAuthenticationConverter.setJwtGrantedAuthoritiesConverter(grantedAuthoritiesConverter);
+        // JWT already contains ROLE_ADMIN, ROLE_CUSTOMER, etc.
+        grantedAuthoritiesConverter.setAuthorityPrefix("");
 
-		return jwtAuthenticationConverter;
-	}
+        JwtAuthenticationConverter authenticationConverter =
+                new JwtAuthenticationConverter();
 
+        authenticationConverter.setJwtGrantedAuthoritiesConverter(
+                grantedAuthoritiesConverter
+        );
+
+        return authenticationConverter;
+    }
 }

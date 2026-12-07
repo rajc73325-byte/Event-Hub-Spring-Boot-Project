@@ -1,3 +1,4 @@
+
 package com.flowtech.eventhub_spring_boot_backend.controller;
 
 import org.springframework.http.ResponseEntity;
@@ -17,8 +18,6 @@ import com.flowtech.eventhub_spring_boot_backend.entity.User;
 import com.flowtech.eventhub_spring_boot_backend.security.EventJwtCodeGenerator;
 import com.flowtech.eventhub_spring_boot_backend.service.UserService;
 
-import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 
 @RestController
@@ -26,43 +25,47 @@ import lombok.RequiredArgsConstructor;
 @RequestMapping(value = "/auth")
 public class AuthController {
 
-	private final UserService userService;
-	private final AuthenticationManager authenticationManager;
-	private final EventJwtCodeGenerator codeGenerator;
-	private final PasswordEncoder passwordEncoder;
+    private final UserService userService;
+    private final AuthenticationManager authenticationManager;
+    private final EventJwtCodeGenerator codeGenerator;
+    private final PasswordEncoder passwordEncoder;
 
-	@PostMapping(value = "/register")
-	public ResponseEntity<?> registerUser(@RequestBody UserRegisterRequestDTO requestDTO) {
+    @PostMapping(value = "/register")
+    public ResponseEntity<?> registerUser(
+            @RequestBody UserRegisterRequestDTO requestDTO) {
 
-		return userService.registerUser(requestDTO);
-	}
+        return userService.registerUser(requestDTO);
+    }
 
-	@PostMapping("/login")
-	public ResponseEntity<?> loginController(@RequestBody UserLoginRequestDTO dto, HttpServletRequest request,
-			HttpServletResponse response) {
+    @PostMapping("/login")
+    public ResponseEntity<?> loginController(
+            @RequestBody UserLoginRequestDTO dto) {
 
-		User user=userService.findUserByEmail(dto.getEmail());
-		
-		System.out.println("password from userdb: "+user.getPassword());
-		
-		System.out.println("password from dto: "+dto.getPassword());
-		
-		if(user.getPassword()==null || passwordEncoder.matches(dto.getPassword(), user.getPassword())==false) {
-			return ResponseEntity.badRequest().body("password is not set or incorrect");
-		}
-		
-		UsernamePasswordAuthenticationToken authenticationToken = new UsernamePasswordAuthenticationToken(
-				dto.getEmail(), dto.getPassword());
+        User user = userService.findUserByEmail(dto.getEmail());
 
-		Authentication authentication = authenticationManager.authenticate(authenticationToken);
+        if (user == null || user.getPassword() == null ||
+                !passwordEncoder.matches(dto.getPassword(), user.getPassword())) {
 
-		String code = codeGenerator.generateJwtCode(authentication);
+            return ResponseEntity.badRequest()
+                    .body("Email or password is incorrect");
+        }
 
-		UserLoginResponseDTO userLoginResponseDTO = new UserLoginResponseDTO();
-		userLoginResponseDTO.setEmail(dto.getEmail());
-		userLoginResponseDTO.setRoleName(user.getRole().getName());
-		userLoginResponseDTO.setToken(code);
-		
-		return ResponseEntity.ok(userLoginResponseDTO);
-	}
+        UsernamePasswordAuthenticationToken authenticationToken =
+                new UsernamePasswordAuthenticationToken(
+                        dto.getEmail(), dto.getPassword());
+
+        Authentication authentication =
+                authenticationManager.authenticate(authenticationToken);
+
+        String code = codeGenerator.generateJwtCode(authentication);
+
+        UserLoginResponseDTO userLoginResponseDTO =
+                new UserLoginResponseDTO();
+
+        userLoginResponseDTO.setEmail(dto.getEmail());
+        userLoginResponseDTO.setRoleName(user.getRole().getName());
+        userLoginResponseDTO.setToken(code);
+
+        return ResponseEntity.ok(userLoginResponseDTO);
+    }
 }
